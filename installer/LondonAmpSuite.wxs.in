@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  WiX Toolset v5 source for the London Amp Suite MSI.
+  CMake fills in the @...@ values (see CMakeLists.txt); build with the "msi" target or make-installer.bat.
+  Art: installer/msi_dialog.bmp + msi_banner.bmp (Tools/build_msi_art.py). License page: installer/license.rtf.
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
+  <!-- UpgradeCode must never change: it is how a newer MSI finds and replaces an older one. -->
+  <Package Name="London Amp Suite"
+           Manufacturer="London Audio"
+           Version="@PROJECT_VERSION@"
+           UpgradeCode="A7B4B14C-A2E7-4B88-8D2F-07672C131294"
+           Scope="perMachine"
+           Compressed="yes">
+
+    <MajorUpgrade DowngradeErrorMessage="A newer version of [ProductName] is already installed." />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+
+    <Icon Id="AppIcon" SourceFile="@CMAKE_CURRENT_SOURCE_DIR@/Resources/icon.ico" />
+    <Property Id="ARPPRODUCTICON" Value="AppIcon" />
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="London Amp Suite" />
+    </StandardDirectory>
+    <StandardDirectory Id="CommonFiles64Folder">
+      <Directory Id="VST3DIR" Name="VST3">
+        <Directory Id="VST3BUNDLE" Name="London Amp Suite.vst3" />
+      </Directory>
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder" />
+
+    <Feature Id="Standalone" Title="Standalone app"
+             Description="The London Amp Suite app, for use with your audio interface."
+             Level="1" AllowAbsent="no" ConfigurableDirectory="INSTALLFOLDER">
+      <Component Directory="INSTALLFOLDER">
+        <File Id="AppExe" Source="@LONDON_ARTEFACTS@/Standalone/London Amp Suite.exe" KeyPath="yes">
+          <Shortcut Id="StartMenuShortcut" Directory="ProgramMenuFolder" Name="London Amp Suite"
+                    WorkingDirectory="INSTALLFOLDER" Icon="AppIcon" Advertise="yes" />
+        </File>
+      </Component>
+      <Component Directory="INSTALLFOLDER">
+        <File Id="Readme" Source="@CMAKE_CURRENT_SOURCE_DIR@/README.md" Name="README.txt" KeyPath="yes" />
+      </Component>
+      <Component Directory="INSTALLFOLDER">
+        <File Id="Notices" Source="@CMAKE_CURRENT_SOURCE_DIR@/THIRD_PARTY_NOTICES.txt" KeyPath="yes" />
+      </Component>
+    </Feature>
+
+    <Feature Id="VST3" Title="VST3 plugin"
+             Description="The plugin for DAWs, installed to Common Files\VST3."
+             Level="1">
+      <Files Directory="VST3BUNDLE" Include="@LONDON_ARTEFACTS@/VST3/London Amp Suite.vst3/**" />
+    </Feature>
+
+    <!-- Wizard: Welcome, License, Feature selection (with Browse), Install, Finish -->
+    <ui:WixUI Id="WixUI_FeatureTree" />
+    <WixVariable Id="WixUILicenseRtf" Value="@CMAKE_CURRENT_SOURCE_DIR@/installer/license.rtf" />
+    <WixVariable Id="WixUIDialogBmp" Value="@CMAKE_CURRENT_SOURCE_DIR@/installer/msi_dialog.bmp" />
+    <WixVariable Id="WixUIBannerBmp" Value="@CMAKE_CURRENT_SOURCE_DIR@/installer/msi_banner.bmp" />
+  </Package>
+</Wix>

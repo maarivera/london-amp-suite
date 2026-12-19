@@ -1,0 +1,8 @@
+build/
+build-win/
+build-debug/
+dist/
+JUCE/
+Tools/upscale_skin.log
+__pycache__/
+*.pyc

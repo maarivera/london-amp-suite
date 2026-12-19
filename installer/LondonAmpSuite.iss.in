@@ -1,0 +1,273 @@
+; Inno Setup 6 script for London Amp Suite (legacy .exe installer; the default packages are the MSI and portable zip).
+; CMake fills in the @...@ values (see CMakeLists.txt); build with the "installer" target
+; or make-installer.bat rather than compiling this template directly.
+
+#define AppName      "London Amp Suite"
+#define AppVersion   "@PROJECT_VERSION@"
+#define AppPublisher "London Audio"
+#define AppExe       "London Amp Suite.exe"
+#define Artefacts    "@LONDON_ARTEFACTS@"
+#define SourceRoot   "@CMAKE_CURRENT_SOURCE_DIR@"
+#define ArtDir       SourceRoot + "\installer"
+; Look: dark art panel on the left of every page (installer/wizard_side.png), cream pages, "Step N of 4" with a
+; progress bar, and on the welcome page the app icon card (installer/wizard_card.png). Rebuild the art with
+; Tools/build_installer_art.py. Compile with /DPREVIEW to get a no-admin build that never installs (for screenshots).
+
+[Setup]
+AppId={{A41D7E2C-58B3-4F0A-9C6E-2B7D19E3F5A8}
+AppName={#AppName}
+AppVersion={#AppVersion}
+AppVerName={#AppName} {#AppVersion}
+AppPublisher={#AppPublisher}
+DefaultDirName={autopf}\{#AppName}
+DefaultGroupName={#AppName}
+DisableProgramGroupPage=yes
+OutputDir=@LONDON_DIST@
+OutputBaseFilename=LondonAmpSuite-{#AppVersion}-Setup
+SetupIconFile={#SourceRoot}\Resources\icon.ico
+UninstallDisplayIcon={app}\{#AppExe}
+UninstallDisplayName={#AppName}
+Compression=lzma2/max
+SolidCompression=yes
+WizardStyle=modern
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
+#ifdef PREVIEW
+; preview: no folder, files, shortcuts or uninstaller, so running it through to the end changes nothing
+PrivilegesRequired=lowest
+Uninstallable=no
+CreateAppDir=no
+#else
+PrivilegesRequired=admin
+#endif
+CloseApplications=yes
+VersionInfoVersion={#AppVersion}
+DisableWelcomePage=no
+WizardSizePercent=150
+WizardImageFile={#ArtDir}\wizard_side.png
+WizardImageStretch=yes
+WizardBackColor=#f6f1e8
+WizardImageBackColor=#26231f
+
+[Messages]
+SetupWindowTitle={#AppName} Installer - Version {#AppVersion}
+WelcomeLabel1=Welcome to the {#AppName} Setup Wizard
+WelcomeLabel2=This wizard will guide you through the installation of {#AppName} Standalone & Plug-in.
+
+[Types]
+Name: "full";   Description: "Standalone app + VST3 plugin"
+Name: "custom"; Description: "Custom"; Flags: iscustom
+
+[Components]
+Name: "standalone"; Description: "Standalone app (use with your audio interface)"; Types: full custom; Flags: fixed
+Name: "vst3";       Description: "VST3 plugin (for DAWs - installed to Common Files\VST3)"; Types: full
+
+[Tasks]
+Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
+
+[Files]
+Source: "{#ArtDir}\wizard_side.png"; Flags: dontcopy
+Source: "{#ArtDir}\wizard_card.png"; Flags: dontcopy
+#ifndef PREVIEW
+Source: "{#Artefacts}\Standalone\{#AppExe}"; DestDir: "{app}"; Components: standalone; Flags: ignoreversion
+Source: "{#SourceRoot}\README.md"; DestDir: "{app}"; DestName: "README.txt"; Components: standalone; Flags: ignoreversion
+Source: "{#SourceRoot}\THIRD_PARTY_NOTICES.txt"; DestDir: "{app}"; Components: standalone; Flags: ignoreversion
+Source: "{#Artefacts}\VST3\{#AppName}.vst3\*"; DestDir: "{commoncf64}\VST3\{#AppName}.vst3"; Components: vst3; Flags: ignoreversion recursesubdirs createallsubdirs
+#endif
+
+#ifndef PREVIEW
+[Icons]
+Name: "{group}\{#AppName}"; Filename: "{app}\{#AppExe}"
+Name: "{group}\Uninstall {#AppName}"; Filename: "{uninstallexe}"
+Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopicon
+
+[Run]
+Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
+#endif
+
+[Code]
+const
+  NumSteps = 4;
+  Ink = $00221f1c;        { BGR }
+  InkSoft = $00655e57;
+  TrackColour = $00d8dee3;
+  FillColour = $002b2b2b;
+
+var
+  StepLabel: TNewStaticText;
+  Track, Fill: TBitmapImage;
+  InnerSide, Card: TBitmapImage;
+  AboutLabel, ListLabel, NextHintLabel, FooterLabel: TNewStaticText;
+
+function StepOf(PageID: Integer; var Name: String): Integer;
+begin
+  case PageID of
+    wpWelcome:          begin Result := 1; Name := 'Introduction'; end;
+    wpLicense, wpSelectDir: begin Result := 2; Name := 'Install Location'; end;
+    wpSelectComponents: begin Result := 2; Name := 'Components'; end;
+    wpSelectProgramGroup, wpSelectTasks: begin Result := 2; Name := 'Options'; end;
+    wpReady:            begin Result := 3; Name := 'Ready to Install'; end;
+    wpPreparing, wpInstalling: begin Result := 3; Name := 'Installing'; end;
+    wpFinished:         begin Result := 4; Name := 'Finish'; end;
+  else
+    begin Result := 2; Name := 'Options'; end;
+  end;
+end;
+
+function NewText(Parent: TWinControl; const Caption: String; X, Y, W: Integer; Size: Integer; Bold: Boolean; Colour: TColor): TNewStaticText;
+begin
+  Result := TNewStaticText.Create(WizardForm);
+  Result.Parent := Parent;
+  Result.ShowAccelChar := False;
+  Result.AutoSize := False;
+  Result.WordWrap := True;
+  Result.Font.Size := Size;
+  Result.Font.Color := Colour;
+  if Bold then Result.Font.Style := [fsBold];
+  Result.Caption := Caption;
+  Result.SetBounds(X, Y, W, ScaleY(20));
+  Result.AdjustHeight;
+end;
+
+{ Step text (right-aligned) with the progress track under it }
+procedure PlaceStep(Parent: TWinControl; X, Y, W, Step: Integer; const Name: String);
+begin
+  StepLabel.Parent := Parent;
+  StepLabel.Caption := Format('Step %d of %d: %s', [Step, NumSteps, Name]);
+  StepLabel.Left := X + W - StepLabel.Width;
+  StepLabel.Top := Y;
+  Track.Parent := Parent;
+  Track.SetBounds(X, Y + StepLabel.Height + ScaleY(8), W, ScaleY(7));
+  Fill.Parent := Parent;
+  Fill.SetBounds(X, Track.Top, W * Step div NumSteps, Track.Height);
+  Fill.BringToFront;
+end;
+
+function RightAreaX: Integer;
+begin
+  Result := WizardForm.WizardBitmapImage.Left + WizardForm.WizardBitmapImage.Width + ScaleX(30);
+end;
+
+procedure InitializeWizard;
+var
+  X, W, Y, CardW, CardH, Off, Shift, I, Extra: Integer;
+  Page: TNewNotebookPage;
+begin
+  { shared step indicator }
+  StepLabel := TNewStaticText.Create(WizardForm);
+  StepLabel.AutoSize := True;
+  StepLabel.Font.Color := InkSoft;
+  StepLabel.Font.Size := 10;
+  { the bar is two plain-colour images: panels get repainted by the Windows 11 style }
+  Track := TBitmapImage.Create(WizardForm);
+  Track.BackColor := TrackColour;
+  Fill := TBitmapImage.Create(WizardForm);
+  Fill.BackColor := FillColour;
+
+  { ---- welcome page: title, intro, about text + icon card, what gets installed ---- }
+  X := RightAreaX;
+  W := WizardForm.WelcomePage.ClientWidth - X - ScaleX(30);
+  Y := ScaleY(76);
+  with WizardForm.WelcomeLabel1 do
+  begin
+    Font.Size := 13; Font.Style := [fsBold]; Font.Color := Ink;
+    SetBounds(X, Y, W, ScaleY(30)); AdjustHeight;
+    Y := Top + Height + ScaleY(8);
+  end;
+  with WizardForm.WelcomeLabel2 do
+  begin
+    { Inno appends its own "Click Next..." line to this label: set the text here, the hint goes at the bottom }
+    ShowAccelChar := False;
+    Caption := 'This wizard will guide you through the installation of {#AppName} Standalone & Plug-in.';
+    Font.Size := 10; Font.Color := Ink;
+    SetBounds(X, Y, W, ScaleY(40)); AdjustHeight;
+    Y := Top + Height + ScaleY(18);
+  end;
+  CardW := ScaleX(176); CardH := CardW * 480 div 460;
+  ExtractTemporaryFile('wizard_card.png');
+  Card := TBitmapImage.Create(WizardForm);
+  Card.Parent := WizardForm.WelcomePage;
+  Card.PngImage.LoadFromFile(ExpandConstant('{tmp}\wizard_card.png'));
+  Card.Stretch := True;
+  Card.SetBounds(X + W - CardW, Y, CardW, CardH);
+  AboutLabel := NewText(WizardForm.WelcomePage,
+    'London Amp Suite brings the rich, authentic warmth of vintage British amplification infused with ' +
+    'exquisite traditional Japanese craftsmanship to your desktop.', X, Y, W - CardW - ScaleX(24), 10, False, Ink);
+  ListLabel := NewText(WizardForm.WelcomePage,
+    'This package installs:' + #13#10 +
+    '   ' + #$2022 + '  Standalone Application (64-bit)' + #13#10 +
+    '   ' + #$2022 + '  VST3 Audio Plugin' + #13#10 +
+    '   ' + #$2022 + '  FriedAmp BE-100 head (built-in amp + cab capture)' + #13#10 +
+    '   ' + #$2022 + '  11 Factory Presets (built in)',
+    X, AboutLabel.Top + AboutLabel.Height + ScaleY(18), W - CardW - ScaleX(24), 10, False, Ink);
+  Y := ListLabel.Top + ListLabel.Height;
+  if Card.Top + Card.Height > Y then Y := Card.Top + Card.Height;
+  NextHintLabel := NewText(WizardForm.WelcomePage, 'Click Next to continue, or Cancel to exit Setup.', X, Y + ScaleY(16), W, 10, False, Ink);
+
+  { ---- finished page: make room for the step indicator ---- }
+  Shift := ScaleY(56);
+  for I := 0 to WizardForm.FinishedPage.ControlCount - 1 do
+    if WizardForm.FinishedPage.Controls[I] <> WizardForm.WizardBitmapImage2 then
+      with WizardForm.FinishedPage.Controls[I] do
+      begin
+        { same column as the welcome page }
+        Width := Width - (X - Left);
+        Left := X;
+        Top := Top + Shift;
+      end;
+  WizardForm.FinishedHeadingLabel.Font.Color := Ink;
+  WizardForm.FinishedHeadingLabel.Font.Size := 13;
+
+  { ---- inner pages: the same art panel on the left, content to its right ---- }
+  Page := WizardForm.InnerPage;
+  Off := WizardForm.WizardBitmapImage.Width;
+  ExtractTemporaryFile('wizard_side.png');
+  InnerSide := TBitmapImage.Create(WizardForm);
+  InnerSide.Parent := Page;
+  InnerSide.PngImage.LoadFromFile(ExpandConstant('{tmp}\wizard_side.png'));
+  InnerSide.Stretch := True;
+  InnerSide.SetBounds(0, 0, Off, Page.ClientHeight);
+  { header: a row for the step indicator on top, then the page title and description at full width }
+  Extra := ScaleY(40);
+  WizardForm.MainPanel.SetBounds(Off, 0, Page.ClientWidth - Off, WizardForm.MainPanel.Height + Extra);
+  WizardForm.Bevel1.Visible := False;
+  WizardForm.WizardSmallBitmapImage.Visible := False;
+  with WizardForm.PageNameLabel do
+  begin
+    Font.Color := Ink; Font.Size := 12;
+    SetBounds(ScaleX(30), Top + Extra, WizardForm.MainPanel.ClientWidth - ScaleX(60), Height + ScaleY(6));
+  end;
+  with WizardForm.PageDescriptionLabel do
+    SetBounds(ScaleX(30), WizardForm.PageNameLabel.Top + WizardForm.PageNameLabel.Height + ScaleY(2),
+              WizardForm.MainPanel.ClientWidth - ScaleX(60), Height);
+  WizardForm.InnerNotebook.SetBounds(Off + ScaleX(30), WizardForm.InnerNotebook.Top + Extra,
+    Page.ClientWidth - Off - ScaleX(60), WizardForm.InnerNotebook.Height - Extra);
+
+  { footer text in the button bar, on every page, like the mockup }
+  FooterLabel := TNewStaticText.Create(WizardForm);
+  FooterLabel.Parent := WizardForm;
+  FooterLabel.AutoSize := True;
+  FooterLabel.Font.Color := InkSoft;
+  FooterLabel.Caption := 'Setup - {#AppName} v{#AppVersion}';
+  FooterLabel.Left := ScaleX(18);
+  FooterLabel.Top := WizardForm.NextButton.Top + (WizardForm.NextButton.Height - FooterLabel.Height) div 2;
+end;
+
+procedure CurPageChanged(CurPageID: Integer);
+var
+  Step, X, W: Integer;
+  Name: String;
+begin
+  Step := StepOf(CurPageID, Name);
+  FooterLabel.BringToFront;
+  X := RightAreaX;
+  if CurPageID = wpWelcome then
+    PlaceStep(WizardForm.WelcomePage, X, ScaleY(22), WizardForm.WelcomePage.ClientWidth - X - ScaleX(30), Step, Name)
+  else if CurPageID = wpFinished then
+    PlaceStep(WizardForm.FinishedPage, X, ScaleY(22), WizardForm.FinishedPage.ClientWidth - X - ScaleX(30), Step, Name)
+  else
+  begin
+    W := WizardForm.MainPanel.ClientWidth - ScaleX(60);
+    PlaceStep(WizardForm.MainPanel, ScaleX(30), ScaleY(12), W, Step, Name);
+  end;
+end;

@@ -1,0 +1,13 @@
+London Amp Suite includes the following third-party software:
+
+- JUCE 8 (https://juce.com) - AGPLv3 / commercial license (see JUCE/LICENSE.md)
+- NeuralAmpModelerCore (https://github.com/sdatkinson/NeuralAmpModelerCore)
+  Copyright (c) 2023 Steven Atkinson - MIT License
+- AudioDSPTools (https://github.com/sdatkinson/AudioDSPTools)
+  Copyright (c) 2023 Steven Atkinson - MIT License (includes code derived from iPlug2 / WDL)
+- Eigen (https://eigen.tuxfamily.org) - Mozilla Public License 2.0
+- nlohmann/json (https://github.com/nlohmann/json) - MIT License
+- Steinberg ASIO SDK (Windows builds with ASIO) - Steinberg ASIO License / GPLv3;
+  ASIO is a trademark and software of Steinberg Media Technologies GmbH.
+
+Full license texts are in the respective folders under ThirdParty/ and JUCE/.
